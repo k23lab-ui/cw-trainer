@@ -1,0 +1,374 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="color-scheme" content="dark">
+<title>CW Callsign Trainer</title>
+<style>
+:root{--bg:#070b10;--panel:#0d141c;--line:#1b2733;--txt:#d9e6f2;--dim:#617689;--acc:#27e0ff;--ok:#2dff9a;--ng:#ff4d6d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+body{min-height:100vh;min-height:100dvh;background:radial-gradient(900px 500px at 50% -10%,#10303c 0%,transparent 60%),var(--bg)}
+.app{max-width:520px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
+header{display:flex;align-items:center;justify-content:space-between;height:34px}
+h1{margin:0;font:700 13px/1 var(--mono);letter-spacing:.35em;color:var(--acc);text-shadow:0 0 12px rgba(39,224,255,.5)}
+.eq{display:flex;align-items:flex-end;gap:3px;width:34px;height:18px}
+.eq span{flex:1;height:3px;background:var(--acc);border-radius:1px;opacity:.35}
+.eq.on span{opacity:1;animation:eq .8s ease-in-out infinite;box-shadow:0 0 8px var(--acc)}
+.eq.on span:nth-child(2){animation-delay:-.2s}.eq.on span:nth-child(3){animation-delay:-.45s}.eq.on span:nth-child(4){animation-delay:-.1s}.eq.on span:nth-child(5){animation-delay:-.6s}
+@keyframes eq{0%,100%{height:3px}50%{height:18px}}
+.card{background:linear-gradient(180deg,rgba(255,255,255,.035),rgba(255,255,255,.01));border:1px solid var(--line);border-radius:14px}
+.scores{display:grid;grid-template-columns:1fr 1fr auto;gap:10px;align-items:stretch}
+.tile{padding:10px 14px;height:76px;display:flex;flex-direction:column;justify-content:space-between}
+.lbl{font:600 10px/1 var(--mono);letter-spacing:.25em;color:var(--dim)}
+.num{font:700 34px/1 var(--mono);font-variant-numeric:tabular-nums}
+.tile.ok .num{color:var(--ok);text-shadow:0 0 14px rgba(45,255,154,.35)}
+.tile.ng .num{color:var(--ng);text-shadow:0 0 14px rgba(255,77,109,.35)}
+.num.bump{animation:bump .25s}
+@keyframes bump{50%{transform:scale(1.12)}}
+button{font:inherit;color:inherit;cursor:pointer;border:1px solid var(--line);background:#101922;border-radius:12px;transition:border-color .15s,background .15s,transform .05s}
+button:hover{border-color:var(--acc)}button:active{transform:scale(.97)}
+button:focus-visible,input:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.small{font:600 11px/1 var(--mono);letter-spacing:.18em;padding:0 14px}
+.result{height:176px;padding:12px 14px;display:flex;flex-direction:column;justify-content:space-between;transition:border-color .2s,box-shadow .2s}
+.result[data-s=ok]{border-color:var(--ok);box-shadow:0 0 24px rgba(45,255,154,.18)}
+.result[data-s=ng]{border-color:var(--ng);box-shadow:0 0 24px rgba(255,77,109,.18)}
+.state{font:700 12px/1 var(--mono);letter-spacing:.3em;color:var(--dim);height:14px}
+.result[data-s=ok] .state{color:var(--ok)}.result[data-s=ng] .state{color:var(--ng)}
+.result[data-s=play] .state{color:var(--acc)}
+.row{display:flex;align-items:center;gap:10px;height:52px}
+.tag{width:34px;flex:none;font:600 10px/1 var(--mono);letter-spacing:.18em;color:var(--dim)}
+.chars{flex:1;min-width:0;display:flex;gap:4px}
+.ch{flex:0 1 30px;min-width:0;height:46px;display:grid;place-items:center;font:700 clamp(15px,6.4vw,30px)/1 var(--mono);border-bottom:2px solid var(--line);color:var(--txt)}
+.ch.dim{color:var(--line)}
+.ch.good{color:var(--ok);border-color:var(--ok)}
+.ch.bad{color:var(--ng);border-color:var(--ng);background:rgba(255,77,109,.12);border-radius:4px 4px 0 0}
+input[type=text]{width:100%;height:58px;padding:0 16px;background:#0a1118;border:1px solid var(--line);border-radius:14px;color:var(--txt);font:700 26px/1 var(--mono);letter-spacing:.12em;text-transform:uppercase;caret-color:var(--acc)}
+input[type=text]::placeholder{color:#25384a}
+input[type=text]:focus{border-color:var(--acc);box-shadow:0 0 0 3px rgba(39,224,255,.12);outline:none}
+.start{height:60px;font:800 16px/1 var(--mono);letter-spacing:.4em;color:#041016;background:linear-gradient(135deg,#27e0ff,#2dff9a);border:0;box-shadow:0 0 28px rgba(39,224,255,.3)}
+.start:hover{filter:brightness(1.08)}
+.speed{display:grid;grid-template-columns:44px 1fr 44px auto;gap:10px;align-items:center;padding:10px 14px;height:64px}
+.speed button{height:40px;font:700 20px/1 var(--mono)}
+.val{width:74px;text-align:right;font:700 24px/1 var(--mono);font-variant-numeric:tabular-nums}
+.val small{font-size:10px;color:var(--dim);letter-spacing:.15em;margin-left:4px}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+input[type=range]::-webkit-slider-runnable-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-moz-range-track{height:4px;background:var(--line);border-radius:2px}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;margin-top:-9px;border-radius:50%;background:var(--acc);border:0;box-shadow:0 0 12px var(--acc)}
+input[type=range]::-moz-range-thumb{width:22px;height:22px;border-radius:50%;background:var(--acc);border:0;box-shadow:0 0 12px var(--acc)}
+.hist{padding:10px 14px 6px}
+.hh{display:flex;align-items:center;justify-content:space-between;height:30px}
+.hh button{height:28px}
+ul{list-style:none;margin:0;padding:0;height:132px;overflow-y:auto;overscroll-behavior:contain;font:500 13px/1 var(--mono)}
+li{display:grid;grid-template-columns:1fr auto 44px 44px;gap:8px;align-items:center;height:30px;border-top:1px solid var(--line);font-variant-numeric:tabular-nums}
+li .t{color:var(--dim)}li .s{color:var(--txt)}li .c{color:var(--ok);text-align:right}li .w{color:var(--ng);text-align:right}
+li.none{display:block;border:0;color:var(--dim);padding-top:8px}
+@media (prefers-reduced-motion:reduce){.eq.on span,.num.bump{animation:none}}
+</style>
+</head>
+<body>
+<div class="app">
+  <header><h1>CW CALLSIGN</h1><div class="eq" id="eq"><span></span><span></span><span></span><span></span><span></span></div></header>
+
+  <div class="scores">
+    <div class="card tile ok"><div class="lbl">CORRECT</div><div class="num" id="ok">0</div></div>
+    <div class="card tile ng"><div class="lbl">WRONG</div><div class="num" id="ng">0</div></div>
+    <button class="small" id="reset" type="button">RESET</button>
+  </div>
+
+  <div class="card result" id="result" data-s="idle">
+    <div class="state" id="state">READY</div>
+    <div class="row"><div class="tag">ANS</div><div class="chars" id="ans"></div></div>
+    <div class="row"><div class="tag">YOU</div><div class="chars" id="you"></div></div>
+  </div>
+
+  <input type="text" id="inp" maxlength="10" inputmode="text" enterkeyhint="go" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" placeholder="CALLSIGN" aria-label="Callsign">
+  <button class="start" id="start" type="button">START</button>
+
+  <div class="card speed">
+    <button id="dec" type="button" aria-label="Slower">-</button>
+    <input type="range" id="rng" min="5" max="40" step="1" aria-label="Speed in WPM">
+    <button id="inc" type="button" aria-label="Faster">+</button>
+    <div class="val"><span id="wpm">20</span><small>WPM</small></div>
+  </div>
+
+  <div class="card hist">
+    <div class="hh"><div class="lbl">HISTORY</div><button class="small" id="hclear" type="button">CLEAR</button></div>
+    <ul id="hist"></ul>
+  </div>
+</div>
+
+<script>
+(function(){
+"use strict";
+
+/* 500 real Japanese callsigns (POTA CW activators / hunters, frequent stations) */
+var CALLS = [
+  "JE0KBP","JI2NOT","JO2NZH","7M1RIS","JP7ERZ","JM2LOF","JH1SBJ","JR2SSQ","JI8LHC","JA3KQN",
+  "JA3INM","JA1VXQ","JH5NTL","JE1ROZ","JK1RSJ","JA7DNJ","7K2BCT","JR7LCQ","JP3NSJ","JL2PSK",
+  "JH2NZS","JE3VKS","JQ3LKX","JQ3KUQ","JR7ASO","JG0JLX","JS6UHQ/6","JS2NLQ","JN1VFV","JE7XXE",
+  "JQ3HVT","JQ7CKC","JM8PBV","JJ3SJP","JF1VYX","JA5IVG","JH4EMX","JN1OCN","JH7ORW","JA8FXG",
+  "JA0JEH","JL3AMK","JA2DOS","JJ3IUS","JG6KOU","JK1EDT","JM1PJX","JJ1FXF","JK1DUL","JS1BXH",
+  "JR2IGA","JA3QNR","JK1MVC","JN6QAC","JE1OFR","JM1TBU","JF9TIY","JF7VVL","JS1DEH","JE7EHN",
+  "JF1QLX","JH5BNS","JE0DDK","JQ2DUX","JH3FEN","JR3MWP","JS2LOG","JA6PKM","JR9SLB","JA8SNA",
+  "JK1BVN","JR8WOW","JK1BZC","JQ3KWM","JJ5GTF","JI7BBI","JG2INL","JO2HTD","JP3REM","JF1JXG",
+  "JM4RRC","JO4JJT","JO1RBT","JQ7CPP","JN1OQU","JG7AJE","7J1ABD","JN1MSO","JJ0TJS","JL8MFM",
+  "JL1ICY","JJ1IVX","JS2PHO","JR2JWI","JS3PXK","JF1CMH","JG3QWP","JQ2VGG","JM8MES","JE1GER",
+  "JE2EBM","JE2WWB","JQ3IXG","JI0XWS","JN3FPV/3","JR7ROQ","JM3AVI","JR4VFC","7M2ALZ","JF2CRP",
+  "JS2HYW","JQ3FNM","JG2HPG","JA3RDU","JA6TSJ","JI1PMR","JR6OEI","JH4OYD","JH0CZQ","JK1ESR",
+  "JG1LMT","JA2NPS","JH2ACP","JM4AOA","7K1GIJ","JP3TWV","JS2RLB","JL7UCI","JR2JYU","JQ1SQZ",
+  "JQ2NUD","JG1FYA","JA7FEX","JA1NKU","JE2ARR","JN1NCB","JL3MNP","JI3NOP","JL1CGT","JG2WGK",
+  "JS6TMW","JH1VMM","JG3NIN","JK0ALG","JO1DII","JJ0WCK","JG1UKW","JE1MGR","JG3SUQ","JI2OJV",
+  "JK1QYL","JR8MHA","JR2EPV","JK7UST","JO2XYK","JG1STB","JH9DMD/4","JK2CNV","JH2CMH","JF1OVA",
+  "JI1JDI","JO4MJU","JI5XTP","JA0BXO","JA7KED","JJ0VXN","JE8UHY","JA1MSS","JR2BOF","JH3WNZ",
+  "JR0QWW","JF3SAS","JQ1UCG","JK1KDH","JJ2YWZ","JP1XRI","JH1KMC","7L2WMG","JH0WYT","JR1AIA",
+  "JN1LGH","JQ1CPS","JK1VMC","JR0DKG","JH9INY","JF2PDA","JH0IMM","JH1RDA","JA3RHR","JI2MED",
+  "JA4TUJ","JN1FAO","JH1JDI","JK1WXM","JN3QNG","JR1LQK","JN3OHW","JL1AAE","JN7LMI","JG2NXV",
+  "JA1KWF","JE4CMJ","JO3WLQ","JP1BVR","JE3AXU","JH4EJK","JJ1DQR","JI1CLG","JI1CJJ","JM1SMY",
+  "JF2SDR","JA1SWB","JA1HLR","JR0SYV","JR9HET","JF1KIC","JS2QFF","JR5FCG","JA1ASG","JG1SNW",
+  "JJ1XVA","JQ1WYB","JH0ROI","JJ5QGK","JS2RMU","JN1SCA","JE1CAS","JG7BBO","JA2NNF","JI5BQS",
+  "JH1XUP","7N1ICA","JK1PKJ","JL1GOX","7K3LXA","7N2GTR","JQ3AJX","JA1RVO","JE8ATX","JJ0USR",
+  "JK2QHO","JO3AYN","JO1PZR","JF2LNC/2","7M4QZE","JH1WHH","7K1BPK","JE3OUU","7L1ETP","JS2AZO",
+  "JK1PIG","JL1CHV","JA4RWN","JI2HGD","JO1NLN","JA4RQO","JS2PIY","JR6QFV/9","JJ1NFN","JJ1MNX",
+  "JK1DVU","JN1KMI","JK1BVY","JK1PLR","JR2WLQ","JK1RWO","7L4SCQ","JK1MJT","JK1DHT","JR1MEG",
+  "JL1AKF","JH1KPT","JI7KNV","JJ1IZY","JM1OZP","JR3AOW","JK1VGN","JL1NIE","JI2WNV","JI1IZS",
+  "JK1MDP","JH7MJB","JH6KFJ","JG1WKM","JL1WJU","JF3KLH","JF3OUQ","JO1JAF","JS2NFB","JS1KNJ",
+  "JE6BPK","JE6XXA","JG0KMY","JP1GHJ","JA1KNB","JO2BWZ","JN3ECU","JI1SIE","JF6LIU","JH7IOT",
+  "7K1VKU/1","JS1JNM","7M4OBM","JG3IHE","JA9MJR","7N1PFW","JR7XRF","JH1HGI","JH1EAF","JK1PQB",
+  "JR0FOE","JF2NLF","JR3RHI","JJ1QVO","JE2WYA","JJ0VGD","JO3OEF","JF1EPL","JR8QFG","JJ0VNP",
+  "JK1FYU","7L2KOZ","7L1GOE","JN7MLJ","7L1CAK","JL1BZP","JE3DWM","JQ1TIV","JO1PGG","JR5JAQ",
+  "JK1XAY","JR1NKN","JK1SFP","JJ7GCL","JR1AAL","JA3QNI","JA5QYR","JG1TFC","JJ1DPG","JK1SBP",
+  "JK1EJP","JK3HFN","JG0EXP","JK1BGV","JA6NGD","JF1SEK","JM6CIP","JQ1WCS","JJ1UUZ","JN1VSI",
+  "JK2MGT","JF3NDW","JF0RRH","JF1GZZ","JF6DKT","JA3JND","JF2OZH","JN2AMD","JJ1RUI","JE5JRY",
+  "JI3XEF","JG0AWE","JL1AQA","JE6LAO","JS2TNW","JK1GGX","JG3QBJ","JR3FOX","JH1WCL","JG6FQW",
+  "JA0BYV","JA1IAZ","7N2JZT","JF3KQA","JQ3JKJ","JF6MGC","JR2LBF","JL1IAO","JA1VRY","JK1NJJ",
+  "JR2KBH","JG1BOK","JE1BHY","JR3XEX","JK1PQI","JI2SVL","JR7CVG","JF6DIY","JJ7JXO","JJ0IQS",
+  "JK1DZT","JN3VCX","JH3IQL","JI0WVQ","JJ1QQE","JF1VAE","JR2NTC","JL1VNI","JK1JDY","JJ1CBY",
+  "JK1MGC","JP1LJH","JA1BAU","7N3QQQ","JG1LZY","JA5NSR","JR2JEN","JH1VIX","JF2LZT","JE4CFU",
+  "JG4JIS","JH2IRH","JE8AGX","JJ2JQF","JA6VLW","JL3SZP","JH1MXV","JE9WEO","JJ7TIX","JE7CWH",
+  "7N1FRE","JH0ILL","JH1DGY","JG1FMA","JE6JZP","JA3GOJ","JP2XYT","JR6AZ","JR7IFV","JI2LAL",
+  "JE1NJO","JS2QWH","JA8XCS","JI1KWH","JQ3EKM","JJ1XTG","JN1JYD","JE1JNJ","JF2VAX","JK1IGO",
+  "7N4KQM","JI1CAZ","7M1ANM/1","JR1AQI","7K4BPT","JH2NWP","JL1DSD","JA2MNB","JQ7EBU","JL3KJY",
+  "JH1IED","JK1TCV/1","JI5USJ","JA3HYV","JM6VHE","JA1ASD","JH1HCO","JA4ITW","JO1KVS","JR4HFY",
+  "JA1SKE","JA1GQC","JA1VVH","JS2FLW","JF6KKC","JK1TYQ","JP1ITN","JH0BBA","JJ0NIP","JH1NLF",
+  "JS2LKT","JH3UWZ","JQ1GLJ","JA9QWJ","JH1HGF","JH4WHW","JA3CWL","JA7DNO","JA6SZV","JO1CRA",
+  "JE5HTN","JF4IQS","JK1AKA","JA7FDA","JL4CHP","JR4SXV","JE6TUP","JH1NJN","JG6IPE","JA9MAT",
+  "JA4WWO","JJ0WIE","JA1HHJ","JJ2ONH","JH3HGI","JR3LCF","JR3UFI","JH2KAG","JA9OJM","JH9AUB"
+];
+
+var MORSE = {
+ A:".-",B:"-...",C:"-.-.",D:"-..",E:".",F:"..-.",G:"--.",H:"....",I:"..",J:".---",K:"-.-",L:".-..",M:"--",
+ N:"-.",O:"---",P:".--.",Q:"--.-",R:".-.",S:"...",T:"-",U:"..-",V:"...-",W:".--",X:"-..-",Y:"-.--",Z:"--..",
+ "0":"-----","1":".----","2":"..---","3":"...--","4":"....-","5":".....","6":"-....","7":"--...","8":"---..","9":"----.",
+ "/":"-..-."
+};
+var TONE_HZ = 600, LEAD = 0.45, MIN_WPM = 5, MAX_WPM = 40;
+
+function $(id){ return document.getElementById(id); }
+var el = {ok:$("ok"),ng:$("ng"),result:$("result"),state:$("state"),ans:$("ans"),you:$("you"),inp:$("inp"),
+  start:$("start"),reset:$("reset"),rng:$("rng"),wpm:$("wpm"),dec:$("dec"),inc:$("inc"),hist:$("hist"),hclear:$("hclear"),eq:$("eq")};
+
+/* ---------- storage ---------- */
+function lsGet(k,d){ try{ var v=localStorage.getItem(k); return v===null?d:JSON.parse(v); }catch(e){ return d; } }
+function lsSet(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); }catch(e){} }
+function num(v,d){ v=Number(v); return isFinite(v)&&v>=0?Math.floor(v):d; }
+function clamp(v){ v=Math.round(Number(v)); if(!isFinite(v)) v=20; return Math.min(MAX_WPM,Math.max(MIN_WPM,v)); }
+
+var wpm = clamp(lsGet("cw.wpm",20));
+var correct = num(lsGet("cw.ok",0),0);
+var wrong = num(lsGet("cw.ng",0),0);
+var lastTs = num(lsGet("cw.last",0),0);
+var hist = lsGet("cw.hist",[]); if(!Array.isArray(hist)) hist=[];
+
+function saveAll(){ lsSet("cw.wpm",wpm); lsSet("cw.ok",correct); lsSet("cw.ng",wrong); lsSet("cw.last",lastTs); lsSet("cw.hist",hist); }
+
+/* ---------- stats / history ---------- */
+function p2(n){ return (n<10?"0":"")+n; }
+function dayKey(ts){ var d=new Date(ts); return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate()); }
+function stamp(ts){ var d=new Date(ts); return d.getFullYear()+"-"+p2(d.getMonth()+1)+"-"+p2(d.getDate())+" "+p2(d.getHours())+":"+p2(d.getMinutes()); }
+
+function pushHistory(ts){
+  if(correct!==0 || wrong!==0){
+    hist.unshift({t:ts,c:correct,w:wrong,s:wpm});
+    if(hist.length>300) hist.length=300;
+  }
+}
+function zeroStats(ts){ pushHistory(ts); correct=0; wrong=0; saveAll(); renderScores(false); renderHist(); }
+function rollover(){
+  if((correct!==0||wrong!==0) && lastTs && dayKey(lastTs)!==dayKey(Date.now())) zeroStats(lastTs);
+}
+
+/* ---------- render ---------- */
+function bump(node){ node.classList.remove("bump"); void node.offsetWidth; node.classList.add("bump"); }
+function renderScores(anim,which){
+  el.ok.textContent=correct; el.ng.textContent=wrong;
+  if(anim){ bump(which==="ok"?el.ok:el.ng); }
+}
+function renderSpeed(){ el.wpm.textContent=wpm; el.rng.value=wpm; }
+function renderHist(){
+  el.hist.textContent="";
+  if(!hist.length){ var n=document.createElement("li"); n.className="none"; n.textContent="-"; el.hist.appendChild(n); return; }
+  hist.forEach(function(h){
+    var li=document.createElement("li");
+    [["t",stamp(h.t)],["s",h.s+" WPM"],["c",String(h.c)],["w",String(h.w)]].forEach(function(p){
+      var s=document.createElement("span"); s.className=p[0]; s.textContent=p[1]; li.appendChild(s);
+    });
+    el.hist.appendChild(li);
+  });
+}
+function cells(node,chars,cls){
+  node.textContent="";
+  for(var i=0;i<chars.length;i++){
+    var c=document.createElement("div"); c.className="ch "+(cls[i]||""); c.textContent=chars[i]; node.appendChild(c);
+  }
+}
+function clearResult(stateText,s){
+  el.result.dataset.s=s; el.state.textContent=stateText;
+  cells(el.ans,["-","-","-","-","-","-"],["dim","dim","dim","dim","dim","dim"]);
+  cells(el.you,["-","-","-","-","-","-"],["dim","dim","dim","dim","dim","dim"]);
+}
+function showResult(ans,got,ok){
+  el.result.dataset.s=ok?"ok":"ng"; el.state.textContent=ok?"CORRECT":"WRONG";
+  var a=[],ac=[],y=[],yc=[],n=Math.max(ans.length,got.length),i;
+  for(i=0;i<ans.length;i++){ a.push(ans[i]); ac.push(got[i]===ans[i]?"good":"bad"); }
+  for(i=0;i<n;i++){
+    if(i<got.length){ y.push(got[i]); yc.push(got[i]===ans[i]?"good":"bad"); }
+    else { y.push("_"); yc.push("bad"); }
+  }
+  cells(el.ans,a,ac); cells(el.you,y,yc);
+}
+
+/* ---------- audio ---------- */
+var ctx=null, voice=null, token=0, eqTimer=null, silentEl=null;
+var isIOS=/iPad|iPhone|iPod/.test(navigator.userAgent)||(navigator.platform==="MacIntel"&&navigator.maxTouchPoints>1);
+
+function silentWavUrl(){
+  var rate=8000,n=rate,buf=new ArrayBuffer(44+n),v=new DataView(buf),i;
+  function w(o,s){ for(var k=0;k<s.length;k++) v.setUint8(o+k,s.charCodeAt(k)); }
+  w(0,"RIFF"); v.setUint32(4,36+n,true); w(8,"WAVE"); w(12,"fmt "); v.setUint32(16,16,true);
+  v.setUint16(20,1,true); v.setUint16(22,1,true); v.setUint32(24,rate,true); v.setUint32(28,rate,true);
+  v.setUint16(32,1,true); v.setUint16(34,8,true); w(36,"data"); v.setUint32(40,n,true);
+  for(i=0;i<n;i++) v.setUint8(44+i,128);
+  return URL.createObjectURL(new Blob([buf],{type:"audio/wav"}));
+}
+function unlock(){
+  try{
+    if(!ctx){ var AC=window.AudioContext||window.webkitAudioContext; if(!AC) return; ctx=new AC(); }
+    if(ctx.state!=="running"){ var p=ctx.resume(); if(p&&p.catch) p.catch(function(){}); }
+    if(isIOS){
+      try{ if(navigator.audioSession) navigator.audioSession.type="playback"; }catch(e){}
+      if(!silentEl){ silentEl=new Audio(silentWavUrl()); silentEl.loop=true; silentEl.setAttribute("playsinline",""); }
+      var q=silentEl.play(); if(q&&q.catch) q.catch(function(){});
+    }
+  }catch(e){}
+}
+function setEq(on){ el.eq.classList.toggle("on",on); }
+function stopSound(){
+  token++;
+  if(eqTimer){ clearTimeout(eqTimer); eqTimer=null; }
+  setEq(false);
+  if(voice&&ctx){
+    var v=voice; voice=null;
+    try{ v.gain.gain.cancelScheduledValues(ctx.currentTime); v.gain.gain.setTargetAtTime(0,ctx.currentTime,0.01); v.osc.stop(ctx.currentTime+0.1); }catch(e){}
+  }
+}
+function play(call){
+  stopSound();
+  var my=token;
+  unlock();
+  if(!ctx) return;
+  var go=function(){
+    if(my!==token) return;
+    var t0=ctx.currentTime+LEAD, u=1.2/wpm, t=t0, A=0.006, LV=0.55;
+    var osc=ctx.createOscillator(), g=ctx.createGain();
+    osc.type="sine"; osc.frequency.value=TONE_HZ; g.gain.value=0;
+    osc.connect(g); g.connect(ctx.destination); osc.start();
+    for(var i=0;i<call.length;i++){
+      var code=MORSE[call[i]]; if(!code) continue;
+      for(var j=0;j<code.length;j++){
+        var d=(code[j]==="."?1:3)*u;
+        g.gain.setValueAtTime(0,t);
+        g.gain.linearRampToValueAtTime(LV,t+A);
+        g.gain.setValueAtTime(LV,t+d-A);
+        g.gain.linearRampToValueAtTime(0,t+d);
+        t+=d+u;
+      }
+      t+=2*u;
+    }
+    voice={osc:osc,gain:g};
+    try{ osc.stop(t+0.2); }catch(e){}
+    setEq(true);
+    eqTimer=setTimeout(function(){ if(my===token) setEq(false); },(t-ctx.currentTime)*1000+150);
+  };
+  if(ctx.state==="running") go();
+  else { var p=ctx.resume(); if(p&&p.then) p.then(go,go); else go(); }
+}
+
+/* ---------- game ---------- */
+var state="idle", cur="", lastCall="";
+function pick(){
+  var c, k=0;
+  do{ c=CALLS[Math.floor(Math.random()*CALLS.length)]; k++; }while(c===lastCall&&CALLS.length>1&&k<20);
+  lastCall=c; return c;
+}
+function start(){
+  unlock();
+  cur=pick(); state="pending";
+  el.inp.value="";
+  clearResult("LISTENING","play");
+  play(cur);
+  el.inp.focus();
+}
+function judge(){
+  rollover();
+  var got=el.inp.value, ok=(got===cur);
+  stopSound();
+  if(ok) correct++; else wrong++;
+  lastTs=Date.now(); saveAll();
+  showResult(cur,got,ok);
+  renderScores(true,ok?"ok":"ng");
+  state="judged";
+}
+function setSpeed(v){
+  v=clamp(v);
+  if(v===wpm){ renderSpeed(); return; }
+  pushHistory(Date.now());
+  correct=0; wrong=0; wpm=v; saveAll();
+  renderScores(false); renderSpeed(); renderHist();
+}
+function manualReset(){
+  zeroStats(Date.now());
+  el.inp.focus();
+}
+
+/* ---------- events ---------- */
+el.start.addEventListener("click",start);
+el.reset.addEventListener("click",manualReset);
+el.hclear.addEventListener("click",function(){ hist=[]; saveAll(); renderHist(); });
+el.dec.addEventListener("click",function(){ setSpeed(wpm-1); });
+el.inc.addEventListener("click",function(){ setSpeed(wpm+1); });
+el.rng.addEventListener("input",function(){ el.wpm.textContent=clamp(el.rng.value); });
+el.rng.addEventListener("change",function(){ setSpeed(el.rng.value); });
+
+el.inp.addEventListener("input",function(){
+  var s=el.inp.selectionStart, raw=el.inp.value, up=raw.toUpperCase().replace(/[^A-Z0-9\/]/g,"");
+  if(up!==raw){ el.inp.value=up; try{ var pos=Math.min(up.length,s); el.inp.setSelectionRange(pos,pos); }catch(e){} }
+});
+document.addEventListener("keydown",function(e){
+  if(e.key!=="Enter"||e.isComposing||e.keyCode===229) return;
+  e.preventDefault();
+  if(e.repeat) return;
+  if(state==="pending") judge(); else start();
+});
+document.addEventListener("visibilitychange",function(){ if(!document.hidden) rollover(); });
+
+/* ---------- init ---------- */
+document.addEventListener("pointerdown",function once(){ unlock(); document.removeEventListener("pointerdown",once); });
+rollover();
+renderScores(false); renderSpeed(); renderHist(); clearResult("READY","idle");
+})();
+</script>
+</body>
+</html>
