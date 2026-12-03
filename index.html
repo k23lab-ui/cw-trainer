@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <title>CW Callsign Trainer</title>
+<meta name="apple-mobile-web-app-title" content="CW Trainer">
+<meta name="theme-color" content="#070b10">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" type="image/png" href="apple-touch-icon.png">
 <style>
 :root{--bg:#070b10;--panel:#0d141c;--line:#1b2733;--txt:#d9e6f2;--dim:#617689;--acc:#27e0ff;--ok:#2dff9a;--ng:#ff4d6d;--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace}
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
@@ -12,7 +16,11 @@ html,body{margin:0;background:var(--bg);color:var(--txt);font-family:system-ui,-
 body{min-height:100vh;min-height:100dvh;background:radial-gradient(900px 500px at 50% -10%,#10303c 0%,transparent 60%),var(--bg)}
 .app{max-width:520px;margin:0 auto;padding:max(14px,env(safe-area-inset-top)) 16px max(18px,env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px}
 header{display:flex;align-items:center;justify-content:space-between;height:34px}
-h1{margin:0;font:700 13px/1 var(--mono);letter-spacing:.35em;color:var(--acc);text-shadow:0 0 12px rgba(39,224,255,.5)}
+h1{margin:0;font:700 13px/1 var(--mono);letter-spacing:.28em;color:var(--acc);text-shadow:0 0 12px rgba(39,224,255,.5)}
+.seg{display:flex;border:1px solid var(--line);border-radius:10px;overflow:hidden;height:30px}
+.seg button{border:0;border-radius:0;background:transparent;color:var(--dim);font:700 10px/1 var(--mono);letter-spacing:.16em;padding:0 11px;height:100%}
+.seg button[aria-pressed=true]{background:var(--acc);color:#041016}
+.seg button:active{transform:none}
 .eq{display:flex;align-items:flex-end;gap:3px;width:34px;height:18px}
 .eq span{flex:1;height:3px;background:var(--acc);border-radius:1px;opacity:.35}
 .eq.on span{opacity:1;animation:eq .8s ease-in-out infinite;box-shadow:0 0 8px var(--acc)}
@@ -70,7 +78,7 @@ li.none{display:block;border:0;color:var(--dim);padding-top:8px}
 </head>
 <body>
 <div class="app">
-  <header><h1>CW CALLSIGN</h1><div class="eq" id="eq"><span></span><span></span><span></span><span></span><span></span></div></header>
+  <header><h1>CW CALLSIGN</h1><div class="seg"><button type="button" id="mC" aria-pressed="true">CALL</button><button type="button" id="mP" aria-pressed="false">PREFIX</button></div><div class="eq" id="eq"><span></span><span></span><span></span><span></span><span></span></div></header>
 
   <div class="scores">
     <div class="card tile ok"><div class="lbl">CORRECT</div><div class="num" id="ok">0</div></div>
@@ -167,7 +175,7 @@ var MORSE = {
 var TONE_HZ = 600, LEAD = 0.45, MIN_WPM = 5, MAX_WPM = 40;
 
 function $(id){ return document.getElementById(id); }
-var el = {ok:$("ok"),ng:$("ng"),result:$("result"),state:$("state"),ans:$("ans"),you:$("you"),inp:$("inp"),
+var el = {mC:$("mC"),mP:$("mP"),ok:$("ok"),ng:$("ng"),result:$("result"),state:$("state"),ans:$("ans"),you:$("you"),inp:$("inp"),
   start:$("start"),reset:$("reset"),rng:$("rng"),wpm:$("wpm"),dec:$("dec"),inc:$("inc"),hist:$("hist"),hclear:$("hclear"),eq:$("eq")};
 
 /* ---------- storage ---------- */
@@ -177,12 +185,15 @@ function num(v,d){ v=Number(v); return isFinite(v)&&v>=0?Math.floor(v):d; }
 function clamp(v){ v=Math.round(Number(v)); if(!isFinite(v)) v=20; return Math.min(MAX_WPM,Math.max(MIN_WPM,v)); }
 
 var wpm = clamp(lsGet("cw.wpm",20));
+var mode = lsGet("cw.mode","C"); if(mode!=="P") mode="C";
+/* distinct J?# prefixes taken from the real callsigns above (7x calls excluded) */
+var PREFIXES=(function(){var seen={},out=[];CALLS.forEach(function(c){var m=/^J[A-Z][0-9]/.exec(c);if(m&&!seen[m[0]]){seen[m[0]]=1;out.push(m[0]);}});return out;})();
 var correct = num(lsGet("cw.ok",0),0);
 var wrong = num(lsGet("cw.ng",0),0);
 var lastTs = num(lsGet("cw.last",0),0);
 var hist = lsGet("cw.hist",[]); if(!Array.isArray(hist)) hist=[];
 
-function saveAll(){ lsSet("cw.wpm",wpm); lsSet("cw.ok",correct); lsSet("cw.ng",wrong); lsSet("cw.last",lastTs); lsSet("cw.hist",hist); }
+function saveAll(){ lsSet("cw.wpm",wpm); lsSet("cw.mode",mode); lsSet("cw.ok",correct); lsSet("cw.ng",wrong); lsSet("cw.last",lastTs); lsSet("cw.hist",hist); }
 
 /* ---------- stats / history ---------- */
 function p2(n){ return (n<10?"0":"")+n; }
@@ -191,7 +202,7 @@ function stamp(ts){ var d=new Date(ts); return d.getFullYear()+"-"+p2(d.getMonth
 
 function pushHistory(ts){
   if(correct!==0 || wrong!==0){
-    hist.unshift({t:ts,c:correct,w:wrong,s:wpm});
+    hist.unshift({t:ts,c:correct,w:wrong,s:wpm,m:mode});
     if(hist.length>300) hist.length=300;
   }
 }
@@ -207,12 +218,17 @@ function renderScores(anim,which){
   if(anim){ bump(which==="ok"?el.ok:el.ng); }
 }
 function renderSpeed(){ el.wpm.textContent=wpm; el.rng.value=wpm; }
+function renderMode(){
+  el.mC.setAttribute("aria-pressed",mode==="C"?"true":"false");
+  el.mP.setAttribute("aria-pressed",mode==="P"?"true":"false");
+  el.inp.placeholder=mode==="P"?"PREFIX":"CALLSIGN";
+}
 function renderHist(){
   el.hist.textContent="";
   if(!hist.length){ var n=document.createElement("li"); n.className="none"; n.textContent="-"; el.hist.appendChild(n); return; }
   hist.forEach(function(h){
     var li=document.createElement("li");
-    [["t",stamp(h.t)],["s",h.s+" WPM"],["c",String(h.c)],["w",String(h.w)]].forEach(function(p){
+    [["t",stamp(h.t)],["s",(h.m==="P"?"PFX ":"")+h.s+" WPM"],["c",String(h.c)],["w",String(h.w)]].forEach(function(p){
       var s=document.createElement("span"); s.className=p[0]; s.textContent=p[1]; li.appendChild(s);
     });
     el.hist.appendChild(li);
@@ -309,8 +325,8 @@ function play(call){
 /* ---------- game ---------- */
 var state="idle", cur="", lastCall="";
 function pick(){
-  var c, k=0;
-  do{ c=CALLS[Math.floor(Math.random()*CALLS.length)]; k++; }while(c===lastCall&&CALLS.length>1&&k<20);
+  var c, k=0, pool=(mode==="P"?PREFIXES:CALLS);
+  do{ c=pool[Math.floor(Math.random()*pool.length)]; k++; }while(c===lastCall&&pool.length>1&&k<20);
   lastCall=c; return c;
 }
 function start(){
@@ -323,7 +339,8 @@ function start(){
 }
 function judge(){
   rollover();
-  var got=el.inp.value, ok=(got===cur);
+  var got=el.inp.value; if(mode==="P"&&got.length===2) got="J"+got;
+  var ok=(got===cur);
   stopSound();
   if(ok) correct++; else wrong++;
   lastTs=Date.now(); saveAll();
@@ -338,6 +355,13 @@ function setSpeed(v){
   correct=0; wrong=0; wpm=v; saveAll();
   renderScores(false); renderSpeed(); renderHist();
 }
+function setMode(m){
+  if(m===mode) return;
+  stopSound(); pushHistory(Date.now());
+  correct=0; wrong=0; mode=m; lastCall=""; state="idle"; cur=""; el.inp.value=""; saveAll();
+  renderScores(false); renderMode(); renderHist(); clearResult("READY","idle");
+  el.inp.focus();
+}
 function manualReset(){
   zeroStats(Date.now());
   el.inp.focus();
@@ -346,6 +370,8 @@ function manualReset(){
 /* ---------- events ---------- */
 el.start.addEventListener("click",start);
 el.reset.addEventListener("click",manualReset);
+el.mC.addEventListener("click",function(){ setMode("C"); });
+el.mP.addEventListener("click",function(){ setMode("P"); });
 el.hclear.addEventListener("click",function(){ hist=[]; saveAll(); renderHist(); });
 el.dec.addEventListener("click",function(){ setSpeed(wpm-1); });
 el.inc.addEventListener("click",function(){ setSpeed(wpm+1); });
@@ -367,7 +393,7 @@ document.addEventListener("visibilitychange",function(){ if(!document.hidden) ro
 /* ---------- init ---------- */
 document.addEventListener("pointerdown",function once(){ unlock(); document.removeEventListener("pointerdown",once); });
 rollover();
-renderScores(false); renderSpeed(); renderHist(); clearResult("READY","idle");
+renderScores(false); renderSpeed(); renderMode(); renderHist(); clearResult("READY","idle");
 })();
 </script>
 </body>
